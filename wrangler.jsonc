@@ -4,10 +4,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-05-01",
   "compatibility_flags": ["nodejs_compat"],
-  "account_id": "2115b864ac701ed7e286669a3b3a7656",
 
-  // Custom domain. Wrangler creates/manages the DNS record on the 3nuggets.io zone.
-  "routes": [{ "pattern": "airtable-mcp.3nuggets.io", "custom_domain": true }],
+  // Use the free workers.dev subdomain (upstream author's account_id and
+  // 3nuggets.io custom domain removed — we deploy to our own account).
+  "workers_dev": true,
 
   // NOTE: there are deliberately NO storage bindings (no KV, R2 or Durable Objects).
   // This server is a stateless proxy: it holds no credentials, user data or files.

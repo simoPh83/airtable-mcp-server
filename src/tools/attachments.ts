@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { run, errorResult, type ToolRegistrar } from "./helpers";
+import { run, jsonResult, errorResult, type ToolRegistrar } from "./helpers";
 import { downloadAttachment } from "../attachments";
 import { UPLOADER_UI_URI, UPLOADER_WIDGET_HTML } from "../uploader-widget";
 import {
@@ -311,9 +311,9 @@ export const registerAttachmentTools: ToolRegistrar = (server, ctx) => {
       index: z.number().int().min(0).optional(),
       inline: z.boolean().optional().describe("Also return base64 bytes (small files)"),
     },
-    async (a) =>
-      run(() =>
-        downloadAttachment(client, {
+    async (a) => {
+      try {
+        const out = await downloadAttachment(client, {
           baseId: a.baseId,
           tableIdOrName: a.tableIdOrName,
           recordId: a.recordId,
@@ -321,7 +321,23 @@ export const registerAttachmentTools: ToolRegistrar = (server, ctx) => {
           attachmentId: a.attachmentId,
           index: a.index,
           inline: a.inline,
-        }),
-      ),
+        });
+        // Images requested inline are returned as a native MCP image content
+        // block, so vision-capable clients actually receive a picture rather
+        // than a wall of base64 text. Other types keep the legacy text form.
+        if (a.inline && out.contentBase64 && out.type?.startsWith("image/")) {
+          const { contentBase64, ...meta } = out;
+          return {
+            content: [
+              { type: "text" as const, text: JSON.stringify(meta, null, 2) },
+              { type: "image" as const, data: contentBase64, mimeType: out.type },
+            ],
+          };
+        }
+        return jsonResult(out);
+      } catch (e) {
+        return errorResult(e);
+      }
+    },
   );
 };

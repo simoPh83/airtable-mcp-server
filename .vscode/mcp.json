@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "airtable": {
+      "type": "http",
+      "url": "https://airtable-mcp-server.simone-morciano.workers.dev/mcp"
+    }
+  }
+}
