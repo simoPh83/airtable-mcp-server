@@ -1,19 +1,11 @@
 /**
- * Public pages served by the Worker, styled to match 3nuggets.io.
- *
- * Airtable requires a privacy policy URL and a terms of service URL on an OAuth
- * integration before anyone other than its owner may authorize it, so the server
- * hosts its own — no separate website needed. They are also what users read on the
- * consent screen, so they carry the same identity as the rest of the brand.
- *
- * Design tokens and type stack are taken from 3nuggets.io (operator.css).
+ * Public pages served by the Worker, including the URLs required for Airtable
+ * OAuth use outside development.
  */
 
-const BRAND = "3nuggets";
-const BRAND_URL = "https://3nuggets.io";
-const CONTACT = "dimitris@3nuggets.io";
-const UPDATED = "18 August 2026";
-const SERVICE = "Airtable MCP";
+const BRAND = "Langham Estate";
+const UPDATED = "23 December 2026";
+const SERVICE = "Furniture Library Connector";
 
 const FONTS =
   "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;0,9..144,900;1,9..144,500;1,9..144,600;1,9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap";
@@ -142,7 +134,7 @@ const layout = (title: string, crumb: string, body: string) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title === SERVICE ? `${SERVICE} · ${BRAND}` : `${title} · ${SERVICE}`}</title>
-<meta name="description" content="${SERVICE} by ${BRAND} — connect Claude to your own Airtable account.">
+<meta name="description" content="${SERVICE} by ${BRAND} — connect an AI assistant to the furniture library.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -154,7 +146,7 @@ const layout = (title: string, crumb: string, body: string) => `<!doctype html>
 </head>
 <body>
 <div class="topbar"><div class="topbar-in">
-  <a class="wordmark" href="${BRAND_URL}">${BRAND}</a>
+  <a class="wordmark" href="/">${BRAND}</a>
   <span class="crumb">${crumb}</span>
 </div></div>
 <div class="wrap">
@@ -164,10 +156,8 @@ ${body}
     <a href="/">Home</a>
     <a href="/privacy">Privacy</a>
     <a href="/terms">Terms</a>
-    <a href="${BRAND_URL}">${BRAND}.io</a>
-    <a href="mailto:${CONTACT}">Contact</a>
   </nav>
-  <div class="tagline">We build it together. You own it.</div>
+  <div>For support, contact your internal Langham Estate support team.</div>
   <div style="margin-top:.35rem">Last updated ${UPDATED}</div>
 </footer>
 </div>
@@ -183,40 +173,17 @@ const html = (title: string, crumb: string, body: string) =>
 export function landingPage(origin: string): Response {
   return html(
     SERVICE,
-    "Airtable MCP",
-    `<h1>Claude, connected to your Airtable</h1>
-<p class="lede">Read and write records, manage tables and comments, and move documents in and out of attachment fields — all from a conversation, using your own Airtable account.</p>
+    "Furniture Library Connector",
+    `<h1>Furniture Library Connector</h1>
+<p class="lede">Connect a compatible AI assistant to the Office Furniture Library using your own Airtable account.</p>
 
 <div class="callout">
   <span class="label">Connect with this URL</span>
   <span class="url">${origin}/mcp</span>
 </div>
 
-<h2>Getting connected</h2>
-<ol class="steps">
-  <li>In Claude, open <strong>Settings → Connectors</strong> and choose <strong>Add custom connector</strong>. On Claude Code, run <code>claude mcp add --transport http airtable ${origin}/mcp</code></li>
-  <li>Paste the URL above and click <strong>Connect</strong>.</li>
-  <li>Sign in to Airtable and approve the permissions. That's it — nothing to configure.</li>
-</ol>
-<p>You are only ever connected to your own Airtable account, and you can disconnect whenever you like from your Airtable settings.</p>
-
-<h2>What you can ask for</h2>
-<ul>
-  <li>Find, filter and update records across your bases</li>
-  <li>Create tables and fields, or read how a base is put together</li>
-  <li>Read and write comments on records</li>
-  <li>Upload a document into an attachment field, or pull one back out</li>
-  <li>Set up and manage webhooks</li>
-</ul>
-
-<h2>It keeps nothing</h2>
-<p>This service runs your requests and holds on to none of it. No records, no documents, no credentials — there's no database here to put them in. The <a href="/privacy">privacy policy</a> spells out exactly what that means.</p>
-
-<h2>Worth knowing</h2>
-<ul>
-  <li>Uploads are capped at <strong>5 MB</strong> per file. That's Airtable's own API limit, not ours.</li>
-  <li>Claude Code handles file uploads most reliably, because it reads the real file from your machine.</li>
-</ul>`,
+<p>Sign in with your own Airtable account and select the base you are authorized to use. Review the requested permissions before connecting.</p>
+<p>Read the <a href="/privacy">privacy notice</a> and <a href="/terms">terms of use</a> before using the connector.</p>`,
   );
 }
 
@@ -224,48 +191,22 @@ export function privacyPage(origin: string): Response {
   return html(
     "Privacy",
     "Privacy Policy",
-    `<h1>Privacy Policy</h1>
+    `<h1>Privacy Notice</h1>
 <p class="lede">${SERVICE}, operated by ${BRAND}. Last updated ${UPDATED}.</p>
 
-<p>This service connects Claude to your Airtable account. It's built so it doesn't keep your information: it carries out the request you asked for, then holds on to nothing.</p>
+<p>This internal connector lets authorized users access Airtable furniture library data from a compatible AI assistant.</p>
 
-<h2>What we don't store</h2>
-<p>There is no database, no file storage and no session storage behind this service. Specifically, we do not keep:</p>
-<ul>
-  <li><strong>Your Airtable content.</strong> Records, tables, comments and schema pass between Claude and Airtable. They are never written down or cached here.</li>
-  <li><strong>Your documents.</strong> Files you upload go straight to Airtable and are discarded. Downloads are served by Airtable's own temporary links.</li>
-  <li><strong>Your credentials.</strong> The access you grant at sign-in is encrypted and held by <em>your</em> Claude client, not by us. There is no account or token table here.</li>
-  <li><strong>Request logs.</strong> Application logging is switched off, so request contents and URLs are not retained.</li>
-</ul>
+<h2>Information processed</h2>
+<p>When you connect, Airtable authorizes access to the resources you select. The connector processes your Airtable account identifier, authorization tokens, and the records, schema and attachments needed to fulfil requests. It requests read access to records and base schema and access to your account email.</p>
 
-<h2>What happens during a request</h2>
-<p>Your Claude client sends the encrypted authorization it holds. We decrypt it in memory, call the Airtable API on your behalf, hand back the result, and drop everything. That's the entire lifespan of your data here — the length of one request.</p>
+<h2>How information is handled</h2>
+<p>The connector runs on Cloudflare Workers and forwards requests between your AI client and Airtable. The Worker has no application database or file storage binding. It encrypts authorization information for the client to hold and processes it in memory when handling requests. Its application logging is disabled; Cloudflare and the other services involved may process or retain information under their own settings and policies.</p>
+<p>Your AI provider receives the information returned to your assistant, including requested images. Its handling of that information is governed by your account and provider settings. These pages also load fonts from Google.</p>
 
-<h2>The permissions you grant</h2>
-<p>When you sign in, Airtable shows you exactly what's being asked for: reading and writing records and comments, reading and writing base schema, managing webhooks, and your account email. We can only ever do what you approved, and only inside your own Airtable account. We cannot see anyone else's data, and no one else can see yours.</p>
-
-<h2>Third parties</h2>
-<ul>
-  <li><strong>Airtable</strong> — your data lives there, under <a href="https://www.airtable.com/company/privacy" rel="noopener">Airtable's privacy policy</a>.</li>
-  <li><strong>Cloudflare</strong> — the service runs on Cloudflare Workers, which handles the network traffic. We store no application data there.</li>
-  <li><strong>Google Fonts</strong> — these pages load fonts from Google, which sees the request. The connector itself does not.</li>
-</ul>
-<p>We don't sell or share your information, and we don't use it for advertising, analytics, profiling or training models.</p>
-
-<h2>Disconnecting</h2>
-<p>You can revoke access any time in your Airtable account settings, under third-party integrations. Because nothing is stored here, revoking is immediate and complete — there's no leftover copy to delete.</p>
-
-<h2>Your rights</h2>
-<p>Rights of access, correction, deletion and portability apply to personal data a service holds. We hold none, so those requests are best pointed at Airtable, which holds your content. Happy to help you work out where to send something — just ask.</p>
-
-<h2>Children</h2>
-<p>This service isn't directed at children under 16 and shouldn't be used by them.</p>
-
-<h2>Changes</h2>
-<p>If this policy changes, the new version goes up at <code>${origin}/privacy</code> with a fresh date.</p>
-
-<h2>Get in touch</h2>
-<p>Questions about any of this: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`,
+<h2>Access and questions</h2>
+<p>Use your own Airtable account and select only resources you are authorized to access. You can revoke the integration in your Airtable account settings. Revoking access does not automatically delete information already held by your AI provider or other services.</p>
+<p>For privacy questions or requests, contact your internal ${BRAND} support team.</p>
+<p>Updates to this notice will be published at <code>${origin}/privacy</code>.</p>`,
   );
 }
 
@@ -273,37 +214,18 @@ export function termsPage(origin: string): Response {
   return html(
     "Terms",
     "Terms of Service",
-    `<h1>Terms of Service</h1>
+    `<h1>Terms of Use</h1>
 <p class="lede">${SERVICE}, operated by ${BRAND}. Last updated ${UPDATED}.</p>
 
-<h2>1. What this service is</h2>
-<p>${SERVICE} lets an AI assistant that supports the Model Context Protocol work in your Airtable account on your behalf — reading and writing records, comments and schema, managing webhooks, and moving attachments in and out. Connecting it means you accept these terms.</p>
+<h2>Purpose and access</h2>
+<p>This connector is intended for authorized ${BRAND} users accessing the Office Furniture Library. Use your own Airtable account, access only information you are permitted to use, and follow company policies.</p>
 
-<h2>2. Your Airtable account</h2>
-<p>You need your own Airtable account, and the right to access the data you point this at. The service acts strictly within the permissions you approve at sign-in, and you can revoke them at any time from your Airtable settings. Your use of Airtable itself stays governed by your agreement with Airtable.</p>
+<h2>Using the connector</h2>
+<p>Review access requests and AI-generated results. The connector provides read-only access and does not expose tools for modifying Airtable data.</p>
+<p>The connector depends on Airtable, Cloudflare and your AI provider and may be changed or unavailable. Use of those services remains subject to their own terms and your organization's policies.</p>
 
-<h2>3. Fair use</h2>
-<p>Don't use the service to break the law, infringe anyone's rights, reach data you're not entitled to, upload malware, or put unreasonable load on this service or Airtable's API. Automated use needs to respect Airtable's rate limits.</p>
-
-<h2>4. Actions taken by an AI assistant</h2>
-<p>The service carries out instructions that come through your AI assistant, and some of those change or delete data. Review what you're approving before you approve it. You're responsible for the outcome of the requests you authorize, and you should keep your own backups of anything important.</p>
-
-<h2>5. Availability</h2>
-<p>This is provided free and with no promise of availability. It can change, pause or stop at any time without notice. It also depends on Airtable and Cloudflare, so their outages and changes affect it too.</p>
-
-<h2>6. No warranty</h2>
-<p>The service is provided "as is" and "as available", without warranties of any kind, express or implied, including fitness for a particular purpose, accuracy, and non-infringement.</p>
-
-<h2>7. Limits of liability</h2>
-<p>To the fullest extent the law allows, ${BRAND} is not liable for indirect, incidental, special or consequential damages, or for loss of data, revenue or profits arising from your use of the service. Nothing here excludes liability that can't lawfully be excluded.</p>
-
-<h2>8. Privacy</h2>
-<p>The <a href="/privacy">privacy policy</a> covers what this service does and doesn't keep. Short version: no records, no documents, no credentials.</p>
-
-<h2>9. Changes to these terms</h2>
-<p>Updated terms go up at <code>${origin}/terms</code> with a new date. Carrying on using the service after a change means you're happy with it.</p>
-
-<h2>10. Get in touch</h2>
-<p><a href="mailto:${CONTACT}">${CONTACT}</a></p>`,
+<h2>Privacy and support</h2>
+<p>See the <a href="/privacy">privacy notice</a> for information about data processing. For support, contact your internal ${BRAND} support team.</p>
+<p>Updates to these terms will be published at <code>${origin}/terms</code>.</p>`,
   );
 }

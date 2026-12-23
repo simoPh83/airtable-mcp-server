@@ -48,6 +48,9 @@ export class AirtableClient {
   constructor(private getToken: () => Promise<string>) {}
 
   async request<T = any>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+    if (method !== "GET") {
+      throw new Error("This connector only permits read-only Airtable requests.");
+    }
     const host = opts.host ?? AIRTABLE_API;
     const url = new URL(host + path);
     if (opts.query) applyQuery(url, opts.query);
