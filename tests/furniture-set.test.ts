@@ -26,10 +26,16 @@ test("set preparation includes every picture and reports missing or unsupported 
       }
       if (url.pathname.endsWith("/Set%20Placements")) {
         return Response.json({ records: [
-          { id: "recPlacement1", fields: { Item: ["recItem1"], Code: "W01", Quantity: 2 } },
-          { id: "recPlacement2", fields: { Item: ["recItem1"], Code: "M01", Quantity: 1 } },
-          { id: "recPlacement3", fields: { Item: ["recItem2"], Code: "M02", Quantity: 1 } },
-          { id: "recPlacement4", fields: { Item: ["recItem3"], Code: "M03", Quantity: 1 } },
+          { id: "recPlacement1", fields: { Item: ["recItem1"], Code: "W01", Quantity: 2, "Placement Area": ["recAreaW"] } },
+          { id: "recPlacement2", fields: { Item: ["recItem1"], Code: "M01", Quantity: 1, "Placement Area": ["recAreaM"] } },
+          { id: "recPlacement3", fields: { Item: ["recItem2"], Code: "M02", Quantity: 1, "Placement Area": ["recAreaM"] } },
+          { id: "recPlacement4", fields: { Item: ["recItem3"], Code: "M03", Quantity: 1, "Placement Area": ["recAreaM"] } },
+        ] });
+      }
+      if (url.pathname.endsWith("/Areas")) {
+        return Response.json({ records: [
+          { id: "recAreaW", fields: { Area: "Workstation" } },
+          { id: "recAreaM", fields: { Area: "Meeting Room" } },
         ] });
       }
       if (url.pathname.endsWith("/Furniture%20Items")) {
@@ -58,9 +64,10 @@ test("set preparation includes every picture and reports missing or unsupported 
     assert.equal(preview.name, "Test set");
     assert.equal(preview.items.length, 3);
     assert.deepEqual(preview.items[0].placements, [
-      { code: "W01", quantity: 2 },
-      { code: "M01", quantity: 1 },
+      { code: "W01", area: "Workstation" },
+      { code: "M01", area: "Meeting Room" },
     ]);
+    assert.equal(preview.imageMode, "sheets");
     assert.deepEqual(preview.items[0].pictures.map((picture: { id: string }) => picture.id), ["att1", "att2"]);
     assert.equal(preview.items[1].pictures.length, 0);
     assert.match(preview.items[1].issue, /no pictures/i);
@@ -126,23 +133,49 @@ test("image batches return all 90 requested images without exposing attachment U
   }
 });
 
-test("one confirmation sends all 90 images without rendering a preview", async () => {
+test("one confirmation sends 90 photos as 10 fixed-grid contact sheets", async () => {
   class Element {
     listeners: Record<string, () => void> = {};
     disabled = false;
     textContent = "";
     addEventListener(name: string, handler: () => void) { this.listeners[name] = handler; }
   }
+  class Image {
+    width = 1024;
+    height = 768;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(_value: string) { queueMicrotask(() => this.onload?.()); }
+  }
   const elements: Record<string, Element> = {
     title: new Element(), send: new Element(), status: new Element(),
   };
   const messages: Array<{ method: string; id?: number; params?: any }> = [];
   let listener: (event: unknown) => void = () => {};
+  let canvasCount = 0;
+  let drawnPhotos = 0;
+  const captions: string[] = [];
+  const document = {
+    getElementById: (id: string) => elements[id],
+    createElement: (tag: string) => {
+      assert.equal(tag, "canvas");
+      const index = canvasCount++;
+      return {
+        width: 0, height: 0,
+        getContext: () => ({
+          fillRect: () => {}, strokeRect: () => {},
+          drawImage: () => { drawnPhotos++; },
+          fillText: (text: string) => { captions.push(text); },
+        }),
+        toDataURL: (mimeType: string) => `data:${mimeType};base64,SHEET${index}`,
+      };
+    },
+  };
   const preview = {
-    baseId: "appTest", name: "Set",
+    baseId: "appTest", name: "Set", imageMode: "sheets",
     items: Array.from({ length: 30 }, (_, index) => ({
       id: `rec${index}`, name: `Furniture ${index}`,
-      placements: [{ code: `W${index}`, quantity: 1 }], issue: null,
+      placements: [{ code: `W${index}`, area: "Workstation" }], issue: null,
       pictures: Array.from({ length: 3 }, (_, image) => ({
         id: `att${index}x${image}`, filename: "picture.png", mimeType: "image/png", size: 4,
       })),
@@ -169,13 +202,10 @@ test("one confirmation sends all 90 images without rendering a preview", async (
       queueMicrotask(() => listener({ source: parent, data: { id: message.id, result: {} } }));
     }
   } };
-  const document = {
-    getElementById: (id: string) => elements[id],
-  };
   const script = furnitureSetHtml.match(/<script>([\s\S]*)<\/script>/)?.[1];
   assert.ok(script);
   runInNewContext(script, {
-    document, setTimeout, clearTimeout,
+    document, Image, setTimeout, clearTimeout,
     window: { parent, addEventListener: (_: string, handler: typeof listener) => { listener = handler; } },
   });
   await new Promise((resolve) => setImmediate(resolve));
@@ -188,8 +218,13 @@ test("one confirmation sends all 90 images without rendering a preview", async (
   const sent = messages.find((message) => message.method === "ui/message");
   assert.ok(sent);
   const images = sent.params.content.filter((part: { type: string }) => part.type === "image");
-  assert.equal(images.length, 90);
-  assert.ok(images.every((image: { data: string }) => image.data === "iVBORw=="));
+  assert.equal(images.length, 10);
+  assert.ok(images.every((image: { mimeType: string }, index: number) =>
+    image.mimeType === "image/jpeg" && image.data === `SHEET${index}`));
+  assert.equal(drawnPhotos, 90);
+  assert.ok(captions.some((text) => text.includes("Furniture 0")));
+  assert.ok(captions.some((text) => text.includes("Workstation")));
+  assert.ok(captions.every((text) => !/ x\d/.test(text)));
   assert.equal(elements.send.disabled, true);
   elements.send.listeners.click();
   assert.equal(messages.filter((message) => message.method === "ui/message").length, 1);

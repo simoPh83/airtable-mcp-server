@@ -19,17 +19,44 @@ that this connector does not currently request.
 - `prepare_furniture_set`: for the Office Furniture Library schema, show a
   single confirmation without a furniture preview. After confirmation,
   `fetch_furniture_set_images` retrieves every image in batches and the card
-  sends them to the conversation. An MCP Apps-compatible client supporting
-  tool calls and image messages is required. Each image and batch is limited
-  to 8 MiB and the complete handoff to 64 MiB. Missing, unsupported,
-  oversized or failed images prevent sending a partial set. ChatGPT's
-  handling of the full workflow and 90-image handoffs is not yet verified.
+  composites them into labelled contact sheets (browser canvas, 9 photos per
+  2048px sheet, 512px tiles, captions with item name, area and placement
+  codes) and sends the sheets to the conversation. Quantities are not read
+  from Airtable; they come from the user's spaceplan or conversation. This
+  keeps the
+  handoff within ChatGPT's 20-file image-generation limit; 19 sheets maximum.
+  The `imageMode` parameter currently accepts only `"sheets"`; `"hero"` and
+  `"all"` are planned modalities. An MCP Apps-compatible client supporting
+  tool calls and image messages is required. Each downloaded image and batch
+  is limited to 8 MiB and the complete download to 64 MiB. Missing,
+  unsupported, oversized or failed images prevent sending a partial set.
+  ChatGPT's handling of the contact-sheet workflow is not yet verified.
   The handoff does not establish that an image generator used those images.
 - `list_comments` and `list_webhooks`: require additional Airtable scopes.
 
 Temporary attachment URLs are access links; avoid sharing them unnecessarily.
 Clients differ in how they handle image content, so verify that the intended
 client can inspect the returned image.
+
+## Checking the deployed version
+
+The connector version comes from `package.json`. Bump it before each deploy:
+
+```powershell
+npm version patch --no-git-tag-version
+npm run deploy
+```
+
+Verify what is actually live (the version label on ChatGPT's plugin page may
+not track deploys):
+
+- `curl.exe https://airtable-mcp-server.simone-morciano.workers.dev/health`
+  returns `{ "ok": true, "version": "..." }`.
+- `whoami` includes `connectorVersion`.
+- The furniture-set confirmation card shows `Connector v...` at the bottom.
+
+If `/health` shows the new version but ChatGPT shows the old card, the
+connector refresh has not taken effect yet.
 
 ## Tests
 

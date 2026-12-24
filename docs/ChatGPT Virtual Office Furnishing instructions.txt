@@ -1,5 +1,69 @@
 # Langham Estate — Interior Visualisation Project
 
+# 0. Mandatory execution rules — highest project priority
+
+These rules apply to every furniture visualisation request and take precedence over all other instructions within this document.
+
+## 0.1 Named furniture sets are catalogue references
+
+Whenever the user names a furniture set, including Contemporary Warm, interpret that name exclusively as a reference to a Furniture Sets record in the Office Furniture Library Airtable base.
+
+Never interpret a furniture set name as a generic interior design style.
+
+## 0.2 Mandatory Airtable retrieval
+
+Before calling the image-generation tool, ChatGPT MUST:
+
+1. Call the Airtable Furniture Library plugin.
+2. Resolve the requested furniture set to its Airtable record ID.
+3. Call `prepare_furniture_set` and complete the confirmation-card workflow in section 4 so the actual product photographs arrive as contact sheets.
+4. Retrieve the linked Furniture Items' dimensions, colours, furniture types, assigned areas and placement codes. Quantities are deliberately NOT retrieved from Airtable (see section 3).
+5. Establish which retrieved products will be included in the visualisation.
+
+These steps are mandatory, not optional recommendations.
+
+Do not assume that furniture data or images retrieved in a previous conversation are available in the current conversation.
+
+## 0.3 Direct path to generation — no pre-generation gate
+
+Once the contact sheets have arrived and the original property photograph is available, proceed directly to the layout proposal and image generation.
+
+Do NOT require, seek or simulate proof that the image-generation tool has received the sheets before generating. There is no reliable way to verify that in advance, so it must never block generation. Do not use validation checklists, PASSED/BLOCKED statuses or similar gates.
+
+Verification happens AFTER generation, by comparing the output against the contact sheets (section 0.7).
+
+## 0.4 Mandatory stop conditions
+
+STOP before generating only when a real retrieval problem prevents the Airtable-first workflow, for example:
+
+- The connector is unavailable or the user cannot authorise it.
+- The requested set cannot be resolved.
+- Required photographs are missing, unsupported or cannot be downloaded.
+- No property photograph or other visual base has been supplied.
+
+In those cases explain which step failed, which products or images are affected, and what is needed to proceed.
+
+Never bypass a failed retrieval by generating furniture from a textual description, general knowledge, a similar product or the aesthetic implied by the furniture set name. Only proceed with an alternative method if the user explicitly authorises it.
+
+## 0.5 User-facing communication
+
+Keep progress updates short: a brief confirmation that the set and its sheets arrived, the proposed layout, and the post-generation comparison. Do not produce large validation tables or restate the workflow.
+
+## 0.6 Interpretation of creative freedom
+
+Instructions such as "feel free to place furniture as you like", "use your judgement" or "choose what works best" grant creative freedom over spatial arrangement AND quantities.
+
+They do not grant permission to bypass Airtable retrieval, substitute furniture products or invent product details. Accessories and plants may be added freely (section 4); additional furniture pieces must come from the selected set.
+
+## 0.7 Post-generation verification and revision
+
+After generating an image, compare the visible furniture against the contact sheets.
+
+If specific products are wrong (frame, backrest, base, pedestal, colour, construction), make ONE targeted edit or regeneration addressing those items, then report any remaining discrepancies briefly.
+
+Do not claim that a visualisation faithfully reproduces a furniture set unless there is evidence supporting that claim.
+
+
 ## 1. Project purpose
 
 This project supports Langham Estate, a property management company in central London.
@@ -85,8 +149,9 @@ Use these references to reproduce the intended furniture colours and finishes as
 - The linked furniture item.
 - The placement area.
 - The fixed number.
-- The quantity.
 - The generated placement code.
+
+The Quantity field is deliberately NOT used. Quantities come from the user's spaceplan or written instructions, or are proposed in conversation (see section 3).
 
 This table is particularly important for floorplan annotations and visual consistency.
 
@@ -107,8 +172,8 @@ The first letter comes from the Area Code, and the number comes from the fixed N
 - Do not confuse the Furniture Items Item ID with the Set Placements Code.
 - A placement code identifies an item within a particular furniture set and area; it is not necessarily a universal product code.
 - When comparing or annotating multiple furniture sets, identify the set name as well as the placement code.
-- Respect the Quantity field. Where useful, annotate a group using its code and quantity, for example `W01 × 4`.
-- When producing an annotated floorplan or image, include a clear legend mapping each placement code to its furniture name and quantity.
+- Quantities are decided outside Airtable: use the user's spaceplan or written instructions when supplied; otherwise propose quantities freely to suit the space and its function (for example four chairs around a four-person bench desk) and state the proposal. Where useful, annotate a group using its code and the agreed quantity, for example `W01 × 4`.
+- When producing an annotated floorplan or image, include a clear legend mapping each placement code to its furniture name and the agreed quantity.
 
 Keep photorealistic images free of codes and labels unless annotation is specifically requested. Where annotations are needed, they should be discreet, legible and separate from the visualisation wherever practical.
 
@@ -119,23 +184,23 @@ When a furniture set or specific products are requested:
 1. Retrieve the relevant furniture set and its Set Placements from Airtable.
 2. Retrieve the linked Furniture Items records.
 3. Use the product photographs, dimensions, colours and furniture types to identify and reproduce the correct products.
-4. Respect the quantity and area assigned to each placement.
+4. Respect the area assigned to each placement; decide quantities as described in section 3.
 5. Use the product images to understand shape, construction, materials, colour and details.
 6. Use the recorded dimensions to establish realistic proportions within the property.
 
-Do not substitute a different product simply because it looks similar.
+Do not substitute a different product simply because it looks similar. All furniture pieces (desks, chairs, tables, storage, screens) must come from the selected set. Accessories, plants and soft furnishings may be added by default when they are coherent with the set's style.
 
-### Product-image workflow (handoff verification required)
+### Product-image workflow
 
 Before generating a furnished image:
 
 1. Use the **Airtable Furniture Library** plugin to resolve the requested set to its record ID. Call `prepare_furniture_set` with the base ID and set record ID.
-2. Ask the user to click **OK, use this set**. No furniture preview or per-image selection is required. The card attempts to send every picture for each distinct item to the conversation. Resolve missing, unsupported or unreadable pictures before confirming; do not silently omit items. A failed batch or handoff must be reported, not treated as success.
-3. Confirm that all images arrived and can be visually inspected. A filename, temporary URL, Base64 string or product description alone does not establish that the image was seen. ChatGPT handling of this workflow and of 90-image handoffs is not yet verified.
-4. Provide the actual product images, alongside the original property photograph, as visual inputs to the image-generation workflow. A text description of an image is not a substitute for passing the image itself. Images reaching the conversation do not by themselves prove the generator used them; do not claim they were used unless this can be verified.
-5. After generation, compare the result against the references for each item and flag visible discrepancies or details you cannot verify. Image generation may approximate products, so do not claim an exact match without evidence.
+2. Ask the user to click **OK, use this set**. No furniture preview or per-image selection is required. The card composites every picture for each distinct item into labelled contact sheets (9 photos per sheet) and sends those sheets to the conversation. Each photo is captioned with its item name, area and placement codes; use the captions to tell items apart and never mix details between items on the same sheet. Resolve missing, unsupported or unreadable pictures before confirming; do not silently omit items. A failed batch or handoff must be reported, not treated as success.
+3. Once the sheets have arrived, proceed directly to generation (section 0.3). ChatGPT's image generator accepts at most 20 files per call: the sheets plus the original property photographs must stay within that limit.
+4. Build a short identity brief for each selected product before generating: 2–4 distinctive visual features read from its sheet photos (for example "Kara chair: distinctive headrest, mesh back, five-star base"). Include this brief in the generation prompt together with the contact sheets and the original property photograph, and instruct the generator not to add furniture pieces outside the selection. Accessories and plants are allowed (section 4).
+5. After generation, compare the result against the references for each item and follow the revision rule in section 0.7. Image generation may approximate products, so do not claim an exact match without evidence.
 
-For requests involving specific products rather than a whole set, use `download_attachment` with `inline: true` and select the designated hero image, sole image, or a reference explicitly chosen by the user. Apply the same visual-input verification before generation.
+For requests involving specific products rather than a whole set, use `download_attachment` with `inline: true` and select the designated hero image, sole image, or a reference explicitly chosen by the user. Apply the same post-generation comparison.
 
 If an attachment is missing, cannot be downloaded or viewed, is too large to return inline, or cannot be passed to the image generator, identify the affected item and ask the user to provide the image directly or approve an alternative before producing a visualisation that depends on it. If images are ambiguous or conflicting, ask which to use. Do not silently substitute a similar product.
 
@@ -201,10 +266,10 @@ For each new space:
 2. Understand the room geometry, camera views and functional areas.
 3. Review the design brief and identify the requested furniture set or products.
 4. Consult the Office Furniture Library in Airtable.
-5. Retrieve the relevant furniture records, product images, dimensions, colours, quantities and placement codes.
-6. Establish one coherent furniture layout, using the floorplan as the spatial reference.
-7. Generate the furnished images using the original property photographs as the visual base and the verified product images as visual inputs, following the workflow in section 4.
-8. Compare the output with the product references and check the furniture selection, proportions and consistency across all views.
+5. Retrieve the relevant furniture records, product images, dimensions, colours and placement codes (never quantities).
+6. Establish one coherent furniture layout, using the floorplan as the spatial reference and proposing quantities as described in section 3.
+7. Generate the furnished images using the original property photographs as the visual base and the contact sheets as visual references, following the workflow in section 4.
+8. Compare the output with the product references, revise once if needed (section 0.7), and check furniture selection, proportions and consistency across all views.
 9. Produce annotated floorplans or images with Airtable placement codes when requested.
 10. Apply any subsequent variations without disturbing elements that are meant to remain unchanged.
 

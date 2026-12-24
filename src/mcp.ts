@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Env, Props } from "./types";
 import { AirtableClient } from "./airtable";
 import { registerAllTools } from "./tools";
+import { SERVER_VERSION } from "./version";
 
 const INSTRUCTIONS = [
   "This server provides read-only access to the authenticated user's Airtable bases, records, schema, and attachments. Every call acts as the signed-in Airtable account.",
@@ -12,7 +13,7 @@ const INSTRUCTIONS = [
   "",
   "DOWNLOAD an attachment with download_attachment. Set inline:true to receive supported images as image content. Select the attachment by attachmentId or index; the default is the first attachment. Airtable attachment URLs are temporary.",
   "",
-  "FURNITURE VISUALISATIONS: for a selected Office Furniture Library set, use prepare_furniture_set with the base ID and set record ID. Ask the user to confirm the set in the card; no furniture preview or image selection is required. Resolve missing or unsupported images before proceeding. Sending images to chat does not prove that the image generator used them.",
+  "FURNITURE VISUALISATIONS: for a selected Office Furniture Library set, use prepare_furniture_set with the base ID and set record ID. Ask the user to confirm the set in the card; no furniture preview or image selection is required. The card composites every photo into labelled contact sheets (9 photos per sheet, 19 sheets maximum) so the handoff stays within ChatGPT's 20-file generation limit. Quantities are intentionally not read from Airtable; they come from the user's spaceplan or are proposed in conversation. Resolve missing or unsupported images before proceeding. After the sheets arrive, proceed to generation without demanding pre-generation proof of generator inputs; verify by comparing the output with the references instead.",
   "",
   "No create, update, delete, upload, or webhook-modification tools are available. Reading comments or listing webhooks requires Airtable scopes not currently requested by this connector.",
 ].join("\n");
@@ -26,7 +27,7 @@ export function buildServer(env: Env, props: Props, requestOrigin: string): McpS
     {
       name: "airtable-mcp-server",
       title: "Airtable",
-      version: "2.0.0",
+      version: SERVER_VERSION,
       websiteUrl: requestOrigin,
       description:
         "Read Airtable records and schema and download attachments using your own Airtable account.",

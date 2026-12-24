@@ -22,7 +22,12 @@ const SUPPORTED_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/
 
 type AirtableRecord = z.infer<typeof recordSchema>;
 type Attachment = z.infer<typeof attachmentSchema>;
-type Placement = { code: string; quantity: number | null };
+// Quantities are deliberately not read from Airtable: they come from the
+// user's spaceplan or are proposed in conversation before generation.
+type Placement = { code: string; area: string };
+// "hero" (one image per item) and "all" (every photo individually) are planned
+// future modalities; only fixed-grid contact sheets are implemented for now.
+export type FurnitureSetImageMode = "sheets" | "hero" | "all";
 type Picture = { id: string; filename: string; mimeType: string; data: string };
 type SetItem = {
   id: string;
@@ -135,15 +140,23 @@ async function buildPreview(client: AirtableClient, baseId: string, setRecordId:
   const placementIds = linkedIds(set.fields["Set Placements"], "Furniture Sets");
   if (!placementIds.length) throw new Error(`Furniture set "${name}" has no set placements.`);
   const placements = await getLinkedRecords(client, baseId, "Set Placements", placementIds);
-  const grouped = new Map<string, Placement[]>();
+  const areaIds: string[] = [];
   for (const id of placementIds) {
+    const linked = linkedIds(placements.get(id)!.fields["Placement Area"], `placement ${id}`);
+    if (linked.length !== 1) throw new Error(`Placement ${id} must link to exactly one area.`);
+    areaIds.push(linked[0]);
+  }
+  const areas = await getLinkedRecords(client, baseId, "Areas", areaIds);
+  const grouped = new Map<string, Placement[]>();
+  for (const [index, id] of placementIds.entries()) {
     const fields = placements.get(id)!.fields;
     const itemIds = linkedIds(fields.Item, `placement ${id}`);
     if (itemIds.length !== 1) throw new Error(`Placement ${id} must link to exactly one furniture item.`);
+    const area = areas.get(areaIds[index])!;
     const group = grouped.get(itemIds[0]) ?? [];
     group.push({
       code: typeof fields.Code === "string" ? fields.Code : "",
-      quantity: typeof fields.Quantity === "number" ? fields.Quantity : null,
+      area: typeof area.fields.Area === "string" ? area.fields.Area : areaIds[index],
     });
     grouped.set(itemIds[0], group);
   }
@@ -191,14 +204,15 @@ export const registerFurnitureSetTool: ToolRegistrar = (server, ctx) => {
   }));
   server.registerTool("prepare_furniture_set", {
     title: "Prepare furniture set",
-    description: "Prepare all reference images for a selected Office Furniture Library set, with one confirmation and no furniture preview. Do not claim the image generator used them without verification.",
+    description: "Prepare all reference images for a selected Office Furniture Library set, with one confirmation and no furniture preview. Images are sent as labelled contact sheets (imageMode 'sheets') to stay within ChatGPT's 20-file generation limit. Do not claim the image generator used them without verification.",
     inputSchema: {
       baseId: z.string().regex(/^app[A-Za-z0-9]+$/),
       setRecordId: recordIdSchema,
+      imageMode: z.enum(["sheets"]).optional(),
     },
     annotations: { readOnlyHint: true },
     _meta: { ui: { resourceUri: furnitureSetUri }, "openai/outputTemplate": furnitureSetUri },
-  }, async ({ baseId, setRecordId }) => {
+  }, async ({ baseId, setRecordId, imageMode }) => {
     try {
       const preview = await buildPreview(ctx.client, baseId, setRecordId);
       const summary = preview.items.map(({ name, placements, pictures, issue }) => ({
@@ -209,7 +223,7 @@ export const registerFurnitureSetTool: ToolRegistrar = (server, ctx) => {
           setName: preview.name, items: summary,
           instruction: "Ask the user to confirm the set in the card. Do not generate until all images have been handed off and their use can be verified.",
         }) }],
-        _meta: { furnitureSet: preview },
+        _meta: { furnitureSet: { ...preview, imageMode: imageMode ?? "sheets" } },
       };
     } catch (error) {
       return errorResult(error);

@@ -11,6 +11,7 @@ import {
   unauthorized,
 } from "./oauth";
 import { buildServer } from "./mcp";
+import { SERVER_VERSION } from "./version";
 import { runMessages } from "./transport";
 import { landingPage, privacyPage, termsPage } from "./pages";
 import {
@@ -74,7 +75,7 @@ export default {
         return pngResponse(ICON_512_PNG);
 
       case "/health":
-        return new Response(JSON.stringify({ ok: true }), {
+        return new Response(JSON.stringify({ ok: true, version: SERVER_VERSION }), {
           headers: { "Content-Type": "application/json", ...CORS },
         });
 

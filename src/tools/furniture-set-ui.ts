@@ -1,3 +1,5 @@
+import { SERVER_VERSION } from "../version";
+
 export const furnitureSetUri = "ui://airtable/furniture-set-confirmation-v1";
 
 export const furnitureSetHtml = `<!doctype html>
@@ -9,15 +11,22 @@ p { line-height: 1.4; }
 button { padding: 10px 16px; margin-top: 8px; font: inherit; }
 </style></head><body>
 <h2 id="title">Preparing furniture set</h2>
-<p>Confirm to send all product photographs for this set to the conversation. No furniture preview is shown.</p>
+<p>Confirm to send all product photographs as labelled contact sheets. No furniture preview is shown.</p>
 <button id="send" disabled>OK, use this set</button>
 <p id="status" role="status">Loading the set...</p>
+<p style="font-size:12px;opacity:0.6">Connector v${SERVER_VERSION} · contact-sheet mode</p>
 <script>
 const title = document.getElementById("title");
 const button = document.getElementById("send");
 const status = document.getElementById("status");
 const batchLimit = 8 * 1024 * 1024;
 const totalLimit = 64 * 1024 * 1024;
+// Contact-sheet layout. ChatGPT's image generator accepts at most 20 files,
+// so photos are composited into fixed grids instead of sent individually.
+const photosPerSheet = 9;
+const maxSheets = 19;
+const sheetWidth = 2048;
+const photoTileHeight = 512;
 let set = null;
 let host = null;
 let stage = "ready";
@@ -71,9 +80,74 @@ async function saveStage(value) {
   await request("ui/set-view-state", {state: {stage: value}});
   return true;
 }
+function loadImage(picture) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("A downloaded photo could not be decoded: " + picture.filename));
+    img.src = "data:" + picture.mimeType + ";base64," + picture.data;
+  });
+}
+function placementLabel(item) {
+  return item.placements.map(p =>
+    (p.area || "No area") + " " + (p.code || "no code")
+  ).join(", ");
+}
+async function composeSheets(entries) {
+  const total = Math.ceil(entries.length / photosPerSheet);
+  if (total > maxSheets) {
+    throw new Error("This set needs " + total + " contact sheets; the maximum is " + maxSheets +
+      " (19 sheets plus the property photograph stays within ChatGPT's 20-file limit).");
+  }
+  const sheets = [];
+  for (let start = 0; start < entries.length; start += photosPerSheet) {
+    const group = entries.slice(start, start + photosPerSheet);
+    const index = sheets.length;
+    setStatus("Composing contact sheet " + (index + 1) + " of " + total + "...");
+    const cols = 3, margin = 32, gap = 24, header = 72, captionHeight = 96;
+    const cellWidth = Math.floor((sheetWidth - margin * 2 - gap * (cols - 1)) / cols);
+    const rows = Math.ceil(group.length / cols);
+    const canvas = document.createElement("canvas");
+    canvas.width = sheetWidth;
+    canvas.height = header + rows * (photoTileHeight + captionHeight) + (rows - 1) * gap + margin;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#111111";
+    ctx.font = "28px sans-serif";
+    ctx.fillText(set.name + " - contact sheet " + (index + 1) + " of " + total, margin, 44);
+    const labelledItems = new Set();
+    for (const [i, entry] of group.entries()) {
+      const img = await loadImage(entry.picture);
+      const col = i % cols, row = Math.floor(i / cols);
+      const x = margin + col * (cellWidth + gap);
+      const y = header + row * (photoTileHeight + captionHeight + gap);
+      const scale = Math.min(cellWidth / img.width, photoTileHeight / img.height);
+      const w = img.width * scale, h = img.height * scale;
+      ctx.strokeStyle = "#dddddd";
+      ctx.strokeRect(x, y, cellWidth, photoTileHeight);
+      ctx.drawImage(img, x + (cellWidth - w) / 2, y + (photoTileHeight - h) / 2, w, h);
+      ctx.fillStyle = "#111111";
+      ctx.font = "24px sans-serif";
+      ctx.fillText(entry.item.name, x, y + photoTileHeight + 30, cellWidth);
+      ctx.fillText(placementLabel(entry.item), x, y + photoTileHeight + 60, cellWidth);
+      ctx.fillStyle = "#666666";
+      ctx.font = "20px sans-serif";
+      ctx.fillText(entry.picture.filename, x, y + photoTileHeight + 88, cellWidth);
+      labelledItems.add(entry.item.name + " (" + placementLabel(entry.item) + ")");
+    }
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    const data = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    if (Math.floor(data.length * 3 / 4) > batchLimit) {
+      throw new Error("A composed contact sheet exceeds the 8 MiB per-image limit.");
+    }
+    sheets.push({data, caption: "Contact sheet " + (index + 1) + " of " + total + ": " + [...labelledItems].join("; ")});
+  }
+  return sheets;
+}
 request("ui/initialize", {
   protocolVersion: "2026-01-26",
-  appInfo: {name: "Furniture set confirmation", version: "1.0.0"},
+  appInfo: {name: "Furniture set confirmation", version: "${SERVER_VERSION}"},
   appCapabilities: {}
 }).then(result => {
   host = result;
@@ -107,10 +181,6 @@ button.addEventListener("click", async () => {
       batchSize += size === null ? batchLimit : size;
     }
     if (batch.length) batches.push(batch);
-    const content = [{
-      type: "text",
-      text: "I confirmed the furniture set " + set.name + ". All " + entries.length + " images below are product references. Use the actual images with the property photograph when supported. Do not claim the image generator used them unless verified."
-    }];
     let totalBytes = 0;
     for (const [index, group] of batches.entries()) {
       setStatus("Downloading furniture images (" + (index + 1) + " of " + batches.length + " batches)...");
@@ -131,12 +201,22 @@ button.addEventListener("click", async () => {
         totalBytes += Math.floor(picture.data.length * 3 / 4) -
           (picture.data.endsWith("==") ? 2 : picture.data.endsWith("=") ? 1 : 0);
         if (totalBytes > totalLimit) throw new Error("The set exceeds the 64 MiB image handoff limit; no images were sent.");
-        content.push({type: "text", text: item.name + " - " + expected.filename + " - " +
-          item.placements.map(p => (p.code || "no code") + " (quantity " + (p.quantity === null ? "unspecified" : p.quantity) + ")").join(", ")});
-        content.push({type: "image", data: picture.data, mimeType: picture.mimeType});
+        expected.data = picture.data;
       }
     }
-    setStatus("Sending all " + entries.length + " images to the conversation...");
+    if (set.imageMode !== "sheets") throw new Error("Unsupported image mode: " + set.imageMode);
+    const sheets = await composeSheets(entries);
+    const content = [{
+      type: "text",
+      text: "I confirmed the furniture set " + set.name + ". The following " + sheets.length +
+        " contact sheets contain all " + entries.length + " product photos, each captioned with item name, area and placement codes. " +
+        "Use them together with the property photograph as visual references when supported. Do not claim the image generator used them unless verified."
+    }];
+    for (const sheet of sheets) {
+      content.push({type: "text", text: sheet.caption});
+      content.push({type: "image", data: sheet.data, mimeType: "image/jpeg"});
+    }
+    setStatus("Sending " + sheets.length + " contact sheets (" + entries.length + " photos) to the conversation...");
     sending = true;
     await request("ui/message", {role: "user", content}, 120000);
     stage = "sent";

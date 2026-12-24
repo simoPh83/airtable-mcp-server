@@ -5,6 +5,7 @@ import worker from "../src/index";
 import { buildServer } from "../src/mcp";
 import { runMessages } from "../src/transport";
 import type { Env, Props } from "../src/types";
+import { version } from "../package.json";
 
 const env = {} as Env;
 const props: Props = {
@@ -57,6 +58,12 @@ test("Airtable writes are rejected before obtaining a token", async () => {
     await assert.rejects(client.request(method, "/v0/test"), /only permits read-only/);
   }
   assert.equal(tokenRequested, false);
+});
+
+test("the health endpoint reports the deployed package version", async () => {
+  const response = await worker.fetch(new Request("https://example.test/health"), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, version });
 });
 
 test("the upload endpoint is unavailable", async () => {
